@@ -79,6 +79,16 @@ const { spell } = require('./speller');
 const W = 1600, H = 520;
 const BOX = { x: 12, y: 38, w: 1576, h: 432 };          // the video, in the page's visible part (y 38..520)
 const VID = 1, VPATH = process.env.MGU_YT_VIDEO || '/dev/shm/mgu-video-ridetube';     // (env: tests)
+// Roiteam Cluster Media shows the video in the instrument cluster's map window (ytdec's cluster mirror) and touches
+// this file every 2 s while it does: decoding then goes on while the player is not on screen (the menu, another
+// app). Stale after CLUSTER_FRESH_MS (that app gone). The while-driving rule (noVideo) holds either way.
+const CLUSTER_WANT = process.env.MGU_YT_CLUSTER_WANT || '/dev/shm/roiteam-cluster-video-want', CLUSTER_FRESH_MS = 6000;
+function clusterWants() {
+    try {
+        const st = fs.statSync(CLUSTER_WANT);
+        return st.isFile() && Math.abs(Date.now() - st.mtimeMs) < CLUSTER_FRESH_MS;
+    } catch (e) { return false; }
+}
 const POOL0 = 8, POOL = 56;                               // picture ids POOL0.. for the thumbs drawn (a pool, by video)
 let TOP = 38;                                            // the page shows from here down (the kit: y 38..520 + extra; fill: 12, inset())
 const RAIL0 = 116, TILE_X = 136;                         // the icon rail, x 12..116, and the first tile's left
@@ -825,16 +835,18 @@ mgu.run({
             return false;
         });
 
-        /* ---------- video gate: on screen and parked; else off (sound plays on) ---------- */
+        /* ---------- video gate: on screen and parked (or wanted by the cluster, parked); else off (sound plays on) ---------- */
         let ino = null, videoShown = false;
         const gpu = () => (ctx.display && ctx.display.gpu && ctx.display.gpu.native ? ctx.display.gpu : null);
         function sync() {
             const shown = ui.isVisible('VIEW') && (!ui.hasFocus || ui.hasFocus('VIEW'));
-            const want = mode === 'player' && shown && !noVideo();
+            const display = mode === 'player' && shown && !noVideo();
+            // decoding goes on unseen here while the cluster shows the video (clusterWants); never while driving
+            const want = display || (!noVideo() && model.active() && clusterWants());
             model.setWantVideo(want);
             // the file ytdec writes; a new one (ytdec restarted) is named to the renderer again
             let cur = null;
-            if (want && (model.state === 'playing' || model.state === 'paused')) {
+            if (display && (model.state === 'playing' || model.state === 'paused')) {
                 try { const st = fs.statSync(VPATH); cur = st.isFile() ? st.ino : null; } catch (e) { cur = null; }
             }
             const g = gpu();

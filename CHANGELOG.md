@@ -1,5 +1,9 @@
 # Changelog
 
+## App 0.7.3 (fork: onurciner/ridetube-c)
+
+- **Cluster video goes on in the menu:** while Roiteam Cluster Media shows the video in the instrument cluster (it touches `/dev/shm/roiteam-cluster-video-want` every 2 s), the decoder keeps running when the player is not on the centre screen (the car's menu, another app, another RideTube page), so the cluster's picture no longer stops. The centre screen's own picture is unchanged, and the while-driving rule still stops the video.
+
 ## Service 0.5.14 (fork: onurciner/ridetube-c)
 
 - **Cluster mirror:** ytdec also copies every shown frame to `/dev/shm/mgu-video-ridetube-mirror`, the same MGVF format as the renderer's file but readable by other apps (0644, owned by `nobody`). Roiteam Cluster Media reads it to show the playing video in the instrument cluster's map window. The renderer's own file stays 0600; nothing else changes. When the mirror can't be opened or resized, it is logged and playback goes on without it.

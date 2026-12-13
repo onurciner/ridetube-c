@@ -402,6 +402,7 @@ async function appFrames() {
     process.env.MGU_YT_SOCKET = sock;
     process.env.MGU_RENDERD_FILE = file;
     const vfile = process.env.MGU_YT_VIDEO = path.join(dir, 'mgu-video-ridetube');
+    const clusterWant = process.env.MGU_YT_CLUSTER_WANT = path.join(dir, 'cluster-want');
     const { headUnit } = require('./hu-stub');
     const hu = headUnit(stage, { dataDir: dir, fresh: true, image: () => Promise.resolve(), log: quiet });
     const disp = hu.display;
@@ -704,6 +705,21 @@ async function appFrames() {
     await sleep(50);
     assert.ok(frame().types.indexOf(14) >= 0, 'leaving the player sends DROP_VIDEO');
     await lastIs(d, { cmd: 'video', on: false }, 'and tells the daemon video off');
+    // Roiteam Cluster Media shows the video in the cluster (its want file, fresh): decoding goes on while the player
+    // is not on screen, with no picture here; a stale file (that app gone) or none: off again
+    fs.writeFileSync(clusterWant, '');
+    await lastIs(d, { cmd: 'video', on: true }, 'the cluster wants the video: decoding goes on while browsing');
+    await hu.loopFn();
+    assert.strictEqual(frame().vrect, null, 'the cluster\'s video: no picture on the centre screen (the last frame has no op 19)');
+    // RideTube's own while-driving rule holds for the cluster too ("Video while driving" off here)
+    speedH({ speedVehicleCentreOfGravity: 50 * 64 });
+    await lastIs(d, { cmd: 'video', on: false }, 'driving: no decoding for the cluster either');
+    speedH({ speedVehicleCentreOfGravity: 0 });
+    await lastIs(d, { cmd: 'video', on: true }, 'parked again: the cluster\'s video comes back');
+    { const old = Date.now() / 1000 - 10; fs.utimesSync(clusterWant, old, old); }
+    await lastIs(d, { cmd: 'video', on: false }, 'a stale want file: video off');
+    fs.unlinkSync(clusterWant);
+    console.log('ok   cluster want file: decoding while browsing, never while driving, off when stale');
     if (own) {
         await hu.loopFn();
         assert.ok(keys().indexOf('rail:player') >= 0, 'browsing while a video plays: Playing on the rail: ' + keys());
