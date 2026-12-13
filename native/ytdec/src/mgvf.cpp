@@ -11,7 +11,7 @@
 namespace ytdec {
 
 bool Mgvf::open(const char *path, uint32_t w, uint32_t h, int nslot, std::string *err, std::string *warn,
-                uint32_t seq)
+                uint32_t seq, mode_t mode)
 {
     close();
     if (w % 2 || h % 2 || w < 16 || h < 16 || w > 2048 || h > 2048) {
@@ -27,7 +27,7 @@ bool Mgvf::open(const char *path, uint32_t w, uint32_t h, int nslot, std::string
         return false;
     }
     /* No link following: a planted symlink would make root write elsewhere. */
-    int fd = ::open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+    int fd = ::open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, mode);
     if (fd < 0) {
         *err = std::string("open ") + path + ": " + strerror(errno);
         return false;
@@ -43,7 +43,7 @@ bool Mgvf::open(const char *path, uint32_t w, uint32_t h, int nslot, std::string
     const gid_t nogroup = pw ? pw->pw_gid : 65534;
     if (st.st_uid != nobody && fchown(fd, nobody, nogroup) != 0)
         *warn = std::string("fchown nobody: ") + strerror(errno) + " (the file stays ours)";
-    fchmod(fd, 0600);
+    fchmod(fd, mode);
     const size_t len = sizeof(MgvfHead) + (size_t)nslot * w * h * 3 / 2;
     if (ftruncate(fd, 0) != 0 || ftruncate(fd, (off_t)len) != 0) {
         *err = std::string("ftruncate: ") + strerror(errno);
@@ -59,7 +59,7 @@ bool Mgvf::open(const char *path, uint32_t w, uint32_t h, int nslot, std::string
     head_ = (MgvfHead *)p;
     len_ = len;
     w_ = w, h_ = h;
-    path_ = path, nslot_ = nslot;
+    path_ = path, nslot_ = nslot, mode_ = mode;
     uint8_t *frames = (uint8_t *)p + sizeof(MgvfHead);
     for (int i = 0; i < nslot; i++) {
         uint8_t *f = frames + (size_t)i * frame_size();
@@ -80,7 +80,7 @@ bool Mgvf::resize(uint32_t w, uint32_t h, std::string *err)
 {
     const std::string path = path_;
     std::string warn;
-    return open(path.c_str(), w, h, nslot_, err, &warn, seq());
+    return open(path.c_str(), w, h, nslot_, err, &warn, seq(), mode_);
 }
 
 uint8_t *Mgvf::begin()

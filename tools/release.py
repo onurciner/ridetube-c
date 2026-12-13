@@ -19,7 +19,7 @@ release. For a private repository, list the assets' API URLs instead (docs/PUBLI
 import argparse, gzip, hashlib, io, json, os, re, shutil, sys, tarfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPO = 'JustAnotherPU/ridetube'
+REPO = 'onurciner/ridetube-c'   # this fork's catalog release (upstream: JustAnotherPU/ridetube)
 APP = 'jap_ridetube'
 TOOLS = ('jap-ridetube-d', 'mgu-render-id7-touch')
 OPTIONAL = ('mgu-render-id7-touch',)   # offered beside RideTube, never required (RideTube adapts without it)

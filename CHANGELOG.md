@@ -1,5 +1,10 @@
 # Changelog
 
+## Service 0.5.14 (fork: onurciner/ridetube-c)
+
+- **Cluster mirror:** ytdec also copies every shown frame to `/dev/shm/mgu-video-ridetube-mirror`, the same MGVF format as the renderer's file but readable by other apps (0644, owned by `nobody`). Roiteam Cluster Media reads it to show the playing video in the instrument cluster's map window. The renderer's own file stays 0600; nothing else changes. When the mirror can't be opened or resized, it is logged and playback goes on without it.
+- Tests: `player_test` (the mirror is 0644 and holds the same newest frame, following a size change mid-stream).
+
 ## App 0.7.2 and service 0.5.13
 
 Polish, and two service fixes found in log reports.

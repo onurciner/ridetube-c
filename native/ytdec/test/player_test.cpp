@@ -327,6 +327,39 @@ void test_frame_size(const std::string &d, const Stream &s)
     printf("  frame size follows the decoder: %ux%u, then %ux%u mid-stream\n", W, H, h.w, h.h);
 }
 
+/* the cluster mirror: 0644, every shown frame copied, following the frame size like the renderer's file */
+void test_mirror(const std::string &d, const Stream &s)
+{
+    write_file(d + "/video.h264", s.video);
+    write_file(d + "/index.bin", index_bytes(s, s.recs.size()));
+    Rig r(d, nullptr, 2 * W, 2 * H);
+    Mgvf mirror;
+    std::string err, warn;
+    assert(mirror.open((d + "/mirror").c_str(), 2 * W, 2 * H, 3, &err, &warn, 0, 0644));
+    r.p->set_mirror(&mirror);
+    r.clock(0);
+    r.run(500);
+    r.dec.fw = 3 * W / 2, r.dec.fh = 3 * H / 2;   /* a new SPS mid-stream */
+    r.run(500);
+    auto read_all = [](const std::string &path, struct stat *st) {
+        int fd = open(path.c_str(), O_RDONLY);
+        assert(fd >= 0 && fstat(fd, st) == 0);
+        std::vector<uint8_t> b((size_t)st->st_size);
+        assert(pread(fd, b.data(), b.size(), 0) == (ssize_t)b.size());
+        close(fd);
+        return b;
+    };
+    struct stat so, sm;
+    const std::vector<uint8_t> o = read_all(d + "/shm", &so), m = read_all(d + "/mirror", &sm);
+    assert((sm.st_mode & 0777) == 0644 && (so.st_mode & 0777) == 0600);
+    MgvfHead ho, hm;
+    memcpy(&ho, o.data(), sizeof ho), memcpy(&hm, m.data(), sizeof hm);
+    assert(hm.magic == kMgvfMagic && hm.w == ho.w && hm.h == ho.h && hm.seq == ho.seq && hm.seq == r.p->shown);
+    const size_t fs = (size_t)ho.w * ho.h * 3 / 2;
+    assert(!memcmp(o.data() + 64 + ho.slot * fs, m.data() + 64 + hm.slot * fs, fs));   /* the same newest frame */
+    printf("  cluster mirror ok: 0644, %u frames, %ux%u, the same newest frame\n", hm.seq, hm.w, hm.h);
+}
+
 void test_index(const std::string &d, const Stream &s)
 {
     write_file(d + "/video.h264", s.video);
@@ -632,6 +665,7 @@ int main()
     test_nv12_and_mgvf(tmpdir());
     test_fit();
     test_frame_size(tmpdir(), s);
+    test_mirror(tmpdir(), s);
     test_index(tmpdir(), s);
     {
         std::string d = tmpdir();

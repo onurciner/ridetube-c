@@ -163,6 +163,16 @@ void Player::show(Staged &s, int64_t now)
     }
     memcpy(out_->begin(), s.i420.data(), s.i420.size());
     out_->commit();
+    if (mirror_) {
+        std::string err;
+        if ((s.w != mirror_->w() || s.h != mirror_->h()) && !mirror_->resize(s.w, s.h, &err)) {
+            log_("mirror: " + err + " (the cluster mirror stops)");
+            mirror_ = nullptr;
+        } else {
+            memcpy(mirror_->begin(), s.i420.data(), s.i420.size());
+            mirror_->commit();
+        }
+    }
     shown++;
     last_shown_pts = s.pts;
     if (running()) {

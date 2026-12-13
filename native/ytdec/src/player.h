@@ -67,6 +67,10 @@ public:
            std::function<double()> cpu_pct);
     ~Player();
 
+    /* A second, world-readable MGVF file each shown frame is copied to as well (the cluster mirror), or
+     * nullptr. A mirror that fails to resize is dropped, logged; playback goes on. */
+    void set_mirror(Mgvf *m) { mirror_ = m; }
+
     /* One stdin line. Returns false for quit. */
     bool command(const std::string &line, int64_t now);
     /* Does what is due at now (ms, CLOCK_MONOTONIC); returns how long main
@@ -105,6 +109,7 @@ private:
     std::string dir_;
     VideoDecoder *dec_;
     Mgvf *out_;
+    Mgvf *mirror_ = nullptr;
     Emit emit_;
     Log log_;
     std::function<double()> cpu_;

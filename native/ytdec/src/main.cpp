@@ -45,6 +45,9 @@ namespace {
 int g_log = 2;   /* log fd; stderr until --log opens */
 
 const char kShmPath[] = "/dev/shm/mgu-video-ridetube";
+/* The same frames again, 0644: for an app on the instrument cluster (roiteam_cluster_media shows them in the
+ * cluster's map window). The renderer's file stays 0600. */
+const char kMirrorPath[] = "/dev/shm/mgu-video-ridetube-mirror";
 
 int64_t mono_ms()
 {
@@ -202,7 +205,18 @@ int run(int argc, char **argv)
     if (!dec.d.init("/dev/dri/renderD128", w, h, fill, no_upscale, &err))
         return fail("decoder: " + err, 1);
 
+    ytdec::Mgvf mirror;
+    {
+        std::string merr, mwarn;
+        if (!mirror.open(kMirrorPath, w, h, 3, &merr, &mwarn, 0, 0644))
+            log_line("mirror: " + merr + " (no cluster mirror)");
+        else if (!mwarn.empty())
+            log_line("mirror: " + mwarn);
+    }
+
     ytdec::Player player(dir, &dec, &out, emit, log_line, cpu_pct);
+    if (mirror.w())
+        player.set_mirror(&mirror);
     cpu_pct();
     fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
     std::string inbuf;

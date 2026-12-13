@@ -3,13 +3,16 @@
  * frames of w*h*3/2 bytes. The writer fills slot (slot + 1) % nslot, then
  * stores slot, then seq + 1 (release), so the renderer never reads a frame
  * being written. The file is 0600 and owned by `nobody` (the renderer accepts
- * root, the app's uid or nobody). */
+ * root, the app's uid or nobody). The cluster mirror (main.cpp kMirrorPath) is
+ * the same format opened 0644, so an app on the instrument cluster can read
+ * the frames too (roiteam_cluster_media: the video in the cluster's map window). */
 #ifndef YTDEC_MGVF_H
 #define YTDEC_MGVF_H
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string>
+#include <sys/types.h>
 
 namespace ytdec {
 
@@ -27,7 +30,7 @@ public:
     /* Creates (or replaces) path for w x h frames, BT.709 limited range, all
      * slots black, seq 0. *warn gets a non-fatal note (fchown refused). */
     bool open(const char *path, uint32_t w, uint32_t h, int nslot, std::string *err, std::string *warn,
-              uint32_t seq = 0);
+              uint32_t seq = 0, mode_t mode = 0600);
     /* The same file again for w x h frames (truncated and re-extended, the
      * same inode), seq carried on so the renderer reads no black slot. */
     bool resize(uint32_t w, uint32_t h, std::string *err);
@@ -46,6 +49,7 @@ private:
     uint32_t w_ = 0, h_ = 0;
     std::string path_;
     int nslot_ = 0;
+    mode_t mode_ = 0600;
 };
 
 /* w x h NV12 (Y, then UV interleaved; both planes `pitch` bytes a row) to
